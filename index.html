@@ -88,7 +88,7 @@ a{color:inherit}button,input,select,textarea{font:inherit;color:inherit}:focus-v
 <section data-p hidden><h3>Enséñanos cómo está ahora</h3><div class="gd"><figure><div><img data-a="antes" alt=""></div><figcaption>Desde la puerta</figcaption></figure><figure><div><img data-a="antes" alt="" style="transform:scale(2.3);transform-origin:12% 78%"></div><figcaption>Cada pared</figcaption></figure><figure><div><img data-a="antes" alt="" style="transform:scale(4);transform-origin:68% 58%"></div><figcaption>Tomas de agua</figcaption></figure></div>
 <label class="drop" id="drop"><strong>Arrastra tus fotos o pulsa para elegirlas</strong><span>Hasta 8 imágenes</span><input type="file" id="fotos" accept="image/*" multiple></label><div class="th" id="th"></div><p class="small" id="fmsg" role="status" style="margin-top:10px">Con ellas comprobamos el cálculo antes de la visita.</p></section>
 <section data-p hidden><h3>¿Qué día empezamos?</h3><div class="mh"><h4 id="mes" aria-live="polite"></h4><button type="button" id="prev" aria-label="Mes anterior">‹</button><button type="button" id="next" aria-label="Mes siguiente">›</button></div><div class="g" id="g"></div><p style="margin-top:16px;font-weight:700">Tus materiales deben estar en casa antes del <span id="cm"></span>.</p><p class="small" style="margin-top:6px">Ese margen nos deja revisarlos y cambiar lo que venga mal. Si llegan más tarde, la fecha se mueve. Solo puedes elegir días en que tu obra cabe entera. Tachado: equipo ocupado (ejemplo). La reserva es provisional hasta la visita.</p></section>
-<section data-p hidden><h3>¿Dónde te llamamos?</h3><form class="f" id="form"><label>Nombre<input id="nombre" autocomplete="name" required></label><label>Teléfono<input id="tel" type="tel" autocomplete="tel" required></label><label class="full">Barrio o municipio<input id="barrio" required></label><label class="full">¿Algo que debamos saber?<textarea id="nota" rows="2"></textarea></label><p class="full small">Tus datos no se guardan en esta web. Las fotos, envíalas tú con el resumen.</p><div class="full" id="done" hidden><p style="font-weight:700;margin-bottom:10px" role="status">Tu solicitud está lista. Aún no se ha enviado:</p><pre id="out"></pre><a class="btn" id="wa" target="_blank" rel="noopener" style="margin:14px 10px 0 0" hidden>Enviar por WhatsApp</a><button type="button" class="btn sec" id="copy" style="margin-top:14px">Copiar resumen</button></div></form></section>
+<section data-p hidden><h3>¿Dónde te llamamos?</h3><form class="f" id="form"><label>Nombre<input id="nombre" autocomplete="name" required></label><label>Teléfono<input id="tel" type="tel" autocomplete="tel" required></label><label class="full">Barrio o municipio<input id="barrio" required></label><label class="full">¿Algo que debamos saber?<textarea id="nota" rows="2"></textarea></label><p class="full small">La solicitud nos llega por WhatsApp cuando tú la envías.</p><div class="full" id="done" hidden><p style="font-weight:700;margin-bottom:10px" role="status">Tu solicitud está lista. Aún no se ha enviado:</p><pre id="out" style="overflow-wrap:anywhere"></pre><p id="wm" role="status" style="margin-top:12px;font-weight:600"></p><a class="btn" id="wa" target="_blank" rel="noopener" style="margin:14px 10px 0 0" hidden>Enviar por WhatsApp</a><button type="button" class="btn" id="wf" style="margin:14px 10px 0 0" hidden>Enviar las fotos</button><button type="button" class="btn sec" id="copy" style="margin-top:14px">Copiar resumen</button></div></form></section>
 <div class="ft"><button type="button" class="btn sec" id="back">Atrás</button><button type="button" class="btn" id="fwd">Siguiente</button></div></div>
 <aside class="res" aria-live="polite"><div><img id="r-img" data-a="bano" alt=""></div><div><p>Total orientativo, con IVA</p><div class="big" id="r-p"></div><p id="r-i"></p><dl class="two"><dt>Nuestra obra</dt><dd id="r-o"></dd><dt>Materiales, los compras tú</dt><dd id="r-m"></dd></dl><dl><dt>Reforma</dt><dd id="r-q"></dd><dt>Laborables</dt><dd id="r-d"></dd><dt>Materiales en casa</dt><dd id="d-m"></dd><dt>Empezamos</dt><dd id="d-s"></dd><dt>Entregamos</dt><dd id="d-e"></dd><dt>Fotos</dt><dd id="r-f"></dd></dl></div></aside>
 </div></div></section>
@@ -143,6 +143,7 @@ document.querySelectorAll("[data-a]").forEach(e=>{e.src=A[e.dataset.a]});</scrip
 <script>
 {
 /* Precios orientativos sin IVA */
+const CLOUD="",PRESET=""; /* Cloudinary: nombre de la nube y preset sin firma. Con esto, las fotos van como enlaces dentro del WhatsApp */
 const TEL="34650415067"; /* WhatsApp con 34 delante y sin espacios */
 const T={dia:483.5294,abajo:.95,arriba:1.12,
  bano:{n:"Baño completo",s:"Todo nuevo",m:[2,12,5],dias:m=>8+Math.max(0,Math.ceil((m-5)/2)),obra:()=>470.5882,ext:823.5294,espera:0},
@@ -222,7 +223,13 @@ $("cmpr").oninput=e=>$("cmp").style.setProperty("--p",e.target.value+"%");
 
 document.addEventListener("click",e=>{const a=e.target.closest("[data-go],[data-q]");if(!a)return;if(a.dataset.q){S.q=[a.dataset.q];draw();show(0)}else show(+a.dataset.go)});
 $("back").onclick=()=>show(paso-1);$("fwd").onclick=()=>{if(paso===5)$("form").requestSubmit();else{show(paso+1);if($("st").getBoundingClientRect().top<70)$("calcula").scrollIntoView()}};
-function add(fl){let bad=0;for(const f of fl){if(!f.type.startsWith("image/")){bad++;continue}if(fotos.length>=8)break;fotos.push(URL.createObjectURL(f))}
+const FI={};
+/* reduce la foto a 1600 px; al redibujarla se pierden también los datos de ubicación */
+const mini=(u,i)=>new Promise(ok=>{const g=new Image();g.onload=()=>{const k=Math.min(1,1600/Math.max(g.naturalWidth,g.naturalHeight)),c=document.createElement("canvas");c.width=Math.round(g.naturalWidth*k);c.height=Math.round(g.naturalHeight*k);c.getContext("2d").drawImage(g,0,0,c.width,c.height);c.toBlob(b=>ok(b?new File([b],`foto-${i+1}.jpg`,{type:"image/jpeg"}):null),"image/jpeg",.82)};g.onerror=()=>ok(null);g.src=u});
+async function sube(f){const d=new FormData();d.append("file",f);d.append("upload_preset",PRESET);const a=new AbortController(),t=setTimeout(()=>a.abort(),45000);
+ try{const x=await fetch(`https://api.cloudinary.com/v1_1/${CLOUD}/image/upload`,{method:"POST",body:d,signal:a.signal});if(!x.ok)throw 0;const u=(await x.json()).secure_url;if(!/^https:\/\/res\.cloudinary\.com\//.test(u))throw 0;return u}catch{return null}finally{clearTimeout(t)}}
+let listas=[],turno=0;
+function add(fl){let bad=0;for(const f of fl){if(!f.type.startsWith("image/")){bad++;continue}if(fotos.length>=8)break;const u=URL.createObjectURL(f);FI[u]=f;fotos.push(u)}
  $("fmsg").textContent=bad?"Algún archivo no era una imagen y no se ha añadido.":fotos.length>=8?"Ya tienes 8 fotos, el máximo.":`${fotos.length} ${fotos.length===1?"foto lista":"fotos listas"}.`;thumbs()}
 function thumbs(){$("th").innerHTML=fotos.map((u,i)=>`<div><img src="${u}" alt="Foto ${i+1}"><button type="button" data-i="${i}" aria-label="Quitar foto ${i+1}">×</button></div>`).join("");res();show(paso)}
 $("fotos").onchange=e=>{add(e.target.files);e.target.value=""};
@@ -230,8 +237,19 @@ $("th").onclick=e=>{const i=e.target.dataset?.i;if(i!==undefined){URL.revokeObje
 for(const v of["dragover","dragleave","drop"])$("drop").addEventListener(v,e=>{e.preventDefault();$("drop").classList.toggle("on",v==="dragover");if(v==="drop")add(e.dataTransfer.files)});
 
 
-$("form").onsubmit=e=>{e.preventDefault();const c=calc(),r=rango(S.start,c.cal);
- $("out").textContent=[`Cliente: ${$("nombre").value}`,`Teléfono: ${$("tel").value}`,`Zona: ${$("barrio").value}`,`Reforma: ${S.q.map(q=>T[q].n+(T[q].m?` (${S.m[q]} m²)`:"")).join(", ")}`,`Acabados: ${CAL[S.cal][0]}`,`Finca: ${ANO[S.ano][0]}`,`Mover tomas: ${S.dist?"sí":"no"}`,`Obra: ${eur(c.olo)} a ${eur(c.ohi)}, IVA ${c.iva===.1?"10":"21"} % incluido`,`Materiales a cargo del cliente: unos ${eur(c.mat)}`,`Materiales en casa antes del: ${largo(antes(S.start,5))}`,`Inicio: ${largo(S.start)}`,`Entrega: ${largo(r[r.length-1])}`,`Fotos: ${fotos.length}`,$("nota").value&&`Nota: ${$("nota").value}`].filter(Boolean).join("\n");if(TEL){$("wa").href=`https://wa.me/${TEL}?text=${encodeURIComponent($("out").textContent)}`;$("wa").hidden=false}$("done").hidden=false};
+$("form").onsubmit=async e=>{e.preventDefault();const yo=++turno,c=calc(),r=rango(S.start,c.cal);
+ const txt=[`Cliente: ${$("nombre").value}`,`Teléfono: ${$("tel").value}`,`Zona: ${$("barrio").value}`,`Reforma: ${S.q.map(q=>T[q].n+(T[q].m?` (${S.m[q]} m²)`:"")).join(", ")}`,`Acabados: ${CAL[S.cal][0]}`,`Finca: ${ANO[S.ano][0]}`,`Mover tomas: ${S.dist?"sí":"no"}`,`Obra: ${eur(c.olo)} a ${eur(c.ohi)}, IVA ${c.iva===.1?"10":"21"} % incluido`,`Materiales a cargo del cliente: unos ${eur(c.mat)}`,`Materiales en casa antes del: ${largo(antes(S.start,5))}`,`Inicio: ${largo(S.start)}`,`Entrega: ${largo(r[r.length-1])}`,`Fotos: ${fotos.length}`,$("nota").value&&`Nota: ${$("nota").value}`].filter(Boolean).join("\n");
+ const pon=t=>{$("out").textContent=t;$("wa").href=`https://wa.me/${TEL}?text=${encodeURIComponent(t)}`};
+ pon(txt);$("done").hidden=false;$("wf").hidden=true;$("wm").textContent="";
+ if(fotos.length){$("wa").hidden=true;$("wm").textContent="Preparando tus fotos…";
+  listas=(await Promise.all(fotos.map(mini))).map((f,i)=>f||FI[fotos[i]]);if(yo!==turno)return;
+  let falta=listas;
+  if(CLOUD&&PRESET){let n=0;$("wm").textContent=`Subiendo fotos: 0 de ${listas.length}`;const us=await Promise.all(listas.map(f=>sube(f).then(u=>{n++;if(yo===turno)$("wm").textContent=`Subiendo fotos: ${n} de ${listas.length}`;return u})));if(yo!==turno)return;
+   const ok=us.filter(Boolean);falta=listas.filter((_,i)=>!us[i]);if(ok.length)pon(txt+"\n"+ok.join("\n"))}
+  listas=falta;$("wf").hidden=!falta.length;
+  $("wm").textContent=!falta.length?"Las fotos van dentro del mensaje.":"Primero envía el mensaje. Después, vuelve aquí y envía las fotos al mismo chat."}
+ $("wa").hidden=!TEL};
+$("wf").onclick=async()=>{const d={files:listas};if(navigator.canShare?.(d)){try{await navigator.share(d);return}catch(x){if(x?.name==="AbortError")return}}$("wm").textContent="Tu navegador no deja enviarlas desde aquí. Adjúntalas en el chat de WhatsApp con el clip."};
 $("copy").onclick=async()=>{try{await navigator.clipboard.writeText($("out").textContent);$("copy").textContent="Copiado"}catch{$("copy").textContent="Selecciona el texto para copiarlo"}};
 
 
