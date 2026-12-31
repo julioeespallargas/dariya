@@ -242,8 +242,9 @@ $("back").onclick=()=>show(paso-1);$("fwd").onclick=()=>{if(paso===5)$("form").r
 const FI={};
 /* solo se suben fotos reducidas, nunca el original: reduce a 1600 px al redibujarla se pierden los datos de ubicación */
 const mini=(u,i)=>new Promise(ok=>{const g=new Image();g.onload=()=>{const k=Math.min(1,1600/Math.max(g.naturalWidth,g.naturalHeight)),c=document.createElement("canvas");c.width=Math.round(g.naturalWidth*k);c.height=Math.round(g.naturalHeight*k);c.getContext("2d").drawImage(g,0,0,c.width,c.height);c.toBlob(b=>ok(b?new File([b],`foto-${i+1}.jpg`,{type:"image/jpeg"}):null),"image/jpeg",.82)};g.onerror=()=>ok(null);g.src=u});
-async function sube(f){const d=new FormData();d.append("file",f);d.append("upload_preset",PRESET);const a=new AbortController(),t=setTimeout(()=>a.abort(),45000);
- try{const x=await fetch(`https://api.cloudinary.com/v1_1/${CLOUD}/image/upload`,{method:"POST",body:d,signal:a.signal});if(!x.ok)throw 0;const u=(await x.json()).secure_url;if(!/^https:\/\/res\.cloudinary\.com\//.test(u))throw 0;return u}catch{return null}finally{clearTimeout(t)}}
+const GAL="https://julioeespallargas.github.io/dariya/fotos/#",ABC="abcdefghijkmnpqrstuvwxyz23456789",COD=[...crypto.getRandomValues(new Uint8Array(14))].map(b=>ABC[b%32]).join("");let nfo=0;
+async function sube(f){const l=ABC[nfo++%32],d=new FormData();d.append("file",f);d.append("public_id",COD+"-"+l);d.append("upload_preset",PRESET);const a=new AbortController(),t=setTimeout(()=>a.abort(),45000);
+ try{const x=await fetch(`https://api.cloudinary.com/v1_1/${CLOUD}/image/upload`,{method:"POST",body:d,signal:a.signal});if(!x.ok)throw 0;const u=(await x.json()).secure_url;if(!/^https:\/\/res\.cloudinary\.com\//.test(u))throw 0;return l}catch{return null}finally{clearTimeout(t)}}
 let listas=[],turno=0;
 function add(fl){let bad=0;for(const f of fl){if(!f.type.startsWith("image/")){bad++;continue}if(fotos.length>=8)break;const u=URL.createObjectURL(f);FI[u]=f;fotos.push(u)}
  $("fmsg").textContent=bad?"Algún archivo no era una imagen y no se ha añadido.":fotos.length>=8?"Ya tienes 8 fotos, el máximo.":`${fotos.length} ${fotos.length===1?"foto lista":"fotos listas"}.`;thumbs()}
@@ -254,14 +255,17 @@ for(const v of["dragover","dragleave","drop"])$("drop").addEventListener(v,e=>{e
 
 
 $("form").onsubmit=async e=>{e.preventDefault();const yo=++turno,c=calc(),r=rango(S.start,c.cal);
- const txt=[`Cliente: ${$("nombre").value}`,`Teléfono: ${$("tel").value}`,`Zona: ${$("barrio").value}`,`Reforma: ${S.q.map(q=>T[q].n+(T[q].m?` (${S.m[q]} m²)`:"")).join(", ")}`,`Acabados: ${CAL[S.cal][0]}`,`Finca: ${ANO[S.ano][0]}`,`Mover tomas: ${S.dist?"sí":"no"}`,`Obra: ${eur(c.olo)} a ${eur(c.ohi)}, IVA ${c.iva===.1?"10":"21"} % incluido`,`Materiales a cargo del cliente: unos ${eur(c.mat)}`,`Materiales en casa antes del: ${largo(antes(S.start,5))}`,`Inicio: ${largo(S.start)}`,`Entrega: ${largo(r[r.length-1])}`,`Fotos: ${fotos.length}`,$("nota").value&&`Nota: ${$("nota").value}`].filter(Boolean).join("\n");
- const pon=t=>{$("out").textContent=t;$("wa").href=`https://wa.me/${TEL}?text=${encodeURIComponent(t)}`};
+ const o=[`Hola, soy ${$("nombre").value.trim()}, de ${$("barrio").value.trim()}.`,`Quiero empezar el *${largo(S.start).replace(",","")}*.`,"",...S.q.map(q=>`*${T[q].n}*`+(T[q].m?`, ${S.m[q]} m²`:"")),`Acabado ${CAL[S.cal][0].toLowerCase()}`,`Finca: ${ANO[S.ano][0].toLowerCase()}`];
+ if(S.dist)o.push("Quiero mover tomas de agua");if(!S.viv)o.push("No es vivienda habitual de más de dos años");
+ o.push("","*Precio orientativo*",`Obra: ${eur(c.olo)} a ${eur(c.ohi)}, con IVA`,`Materiales: unos ${eur(c.mat)}`,"","*Fechas*",`Materiales en casa: antes del ${largo(antes(S.start,5)).replace(",","")}`,`Entrega: ${largo(r[r.length-1]).replace(",","")}`,"",`Teléfono: ${$("tel").value.trim()}`);
+ if($("nota").value.trim())o.push("","*Nota*",$("nota").value.trim());const txt=o.join("\n");
+ const pon=t=>{$("out").textContent=t.replaceAll("*","");$("wa").href=`https://wa.me/${TEL}?text=${encodeURIComponent(t)}`};
  pon(txt);$("done").hidden=false;$("fwd").classList.add("sec");$("wf").hidden=true;$("wm").textContent="";
  if(fotos.length){$("wa").hidden=true;$("wm").textContent="Preparando tus fotos…";
   const chicas=await Promise.all(fotos.map(mini));listas=chicas.map((f,i)=>f||FI[fotos[i]]);if(yo!==turno)return;
   let falta=listas;
   if(CLOUD&&PRESET){let n=0;$("wm").textContent=`Subiendo fotos: 0 de ${listas.length}`;const us=await Promise.all(chicas.map(f=>(f?sube(f):Promise.resolve(null)).then(u=>{n++;if(yo===turno)$("wm").textContent=`Subiendo fotos: ${n} de ${listas.length}`;return u})));if(yo!==turno)return;
-   const ok=us.filter(Boolean);falta=listas.filter((_,i)=>!us[i]);if(ok.length)pon(txt+"\n"+ok.join("\n"))}
+   const ok=us.filter(Boolean);falta=listas.filter((_,i)=>!us[i]);if(ok.length)pon(txt+`\n\n*Fotos (${ok.length})*\n`+GAL+COD+"."+ok.join(""))}
   listas=falta;$("wf").hidden=!falta.length;
   $("wm").textContent=!falta.length?"Las fotos van dentro del mensaje.":"Primero envía el mensaje. Después, vuelve aquí y envía las fotos al mismo chat."}
  $("wa").hidden=!TEL};
