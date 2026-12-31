@@ -269,9 +269,8 @@ $("copy").onclick=async()=>{try{await navigator.clipboard.writeText($("out").tex
 
 
 const F=["nombre","tel","barrio","nota"];
-window.claude?.hot?.snapshot?.(()=>({S,paso,f:F.map(i=>$(i).value)}));
 const go=d=>{if(d?.S){S={...S,...d.S};F.forEach((i,n)=>$(i).value=d.f?.[n]||"");$("dist").checked=S.dist;$("viv").checked=S.viv}draw();show(d?.paso||0)};
-window.claude?.hot?.ready?window.claude.hot.ready(go):go(window.claude?.hot?.data);
+go();
 }
 </script>
 </body>
